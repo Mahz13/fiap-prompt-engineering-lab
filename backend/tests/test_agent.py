@@ -49,14 +49,55 @@ def mundo(monkeypatch):
 
 
 def test_como_xml():
-    assert agent.como_xml([T]) == '<doc id="quantum_returns.md" secao="3.1" score="0.91">30 dias corridos.</doc>'
+    assert agent.como_xml([T]) == (
+        '<doc id="quantum_returns.md" secao="3.1" score="0.91" versao="3.2" status="vigente">'
+        "30 dias corridos.</doc>"
+    )
     assert agent.como_xml([T, T]).count("\n") == 1
     assert agent.como_xml([]) == ""
 
 
-def test_prompt_nao_tem_todo_nem_comentario():
-    texto = agent.PROMPT_PATH.read_text(encoding="utf-8")
+def test_como_xml_marca_trecho_substituido():
+    xml = agent.como_xml([{**T, "versao": "2.0", "status": "substituido"}])
+    assert 'versao="2.0" status="substituido"' in xml
+
+
+@pytest.mark.parametrize("nome", ["agente_v1.md", "agente_v2.md"])
+def test_prompt_nao_tem_todo_nem_comentario(nome):
+    texto = (agent.PROMPT_PATH.parent / nome).read_text(encoding="utf-8")
     assert "TODO" not in texto and "<!--" not in texto
+
+
+def test_prompt_v2_e_o_v1_mais_a_regra_de_vigencia():
+    v1 = (agent.PROMPT_PATH.parent / "agente_v1.md").read_text(encoding="utf-8")
+    v2 = (agent.PROMPT_PATH.parent / "agente_v2.md").read_text(encoding="utf-8")
+    regras_v1 = [linha for linha in v1.splitlines() if linha[:3].rstrip(".").isdigit()]
+    assert all(regra in v2 for regra in regras_v1)
+    assert "14. " in v2 and 'status="vigente"' in v2 and "versao" in v2
+    preenchido = v2.format(documentos="DOCS", dados_pedido="DADOS", pergunta="PERGUNTA")
+    assert "DOCS" in preenchido and "PERGUNTA" in preenchido
+
+
+def test_v2_busca_no_qdrant_so_vigentes_e_usa_o_prompt_v2(mundo, monkeypatch):
+    import config
+    import kb_qdrant
+
+    buscas = []
+
+    def buscar_qdrant(pergunta, k=None, filtro_vigente=True, colecao=None):
+        buscas.append((pergunta, k, filtro_vigente))
+        return [{**T, "status": "vigente"}]
+
+    monkeypatch.setattr(config, "KB_BACKEND", "qdrant")
+    monkeypatch.setattr(config, "KB_TOP_K", 4)
+    monkeypatch.setattr(kb_qdrant, "buscar", buscar_qdrant)
+    monkeypatch.setattr(kb, "buscar", lambda *a, **k: pytest.fail("v2 não usa o kb.py"))
+
+    r = perguntar("O ORD-2026-10005 chegou com chiado. Posso trocar?")
+
+    assert buscas == [("O pedido chegou com chiado. Posso trocar?", 4, True)]
+    assert "14. " in mundo.prompts[0] and 'status="vigente"' in mundo.prompts[0]
+    assert r.sources[0].score == 0.91234
 
 
 def test_recusa_nao_chama_llm(mundo):

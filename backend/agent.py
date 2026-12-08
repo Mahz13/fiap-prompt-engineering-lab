@@ -3,10 +3,12 @@
 Fluxo completo:
 
     1. rotear    -> router.rotear(mensagem) decide: pedido, politica, ambos, recusa ou outros
-    2. buscar    -> kb.buscar(pergunta) traz os trechos das políticas com score
+    2. buscar    -> kb_backend.buscar(pergunta) traz os trechos das políticas com score: v1 em memória
+                    (kb.py) ou v2 no Qdrant só com trechos vigentes, conforme o KB_BACKEND do .env
     3. consultar -> quantum_client.consultar_pedido(numero) e consultar_envio(numero) trazem os dados reais;
                     em pergunta de produto, quantum_client.buscar_produto(termo) traz o catálogo
-    4. gerar     -> monta o prompt de prompts/agente_v1.md e chama llm_client.gerar(prompt)
+    4. gerar     -> monta o prompt de kb_backend.prompt_path() (agente_v1.md ou agente_v2.md) e chama
+                    llm_client.gerar(prompt)
     5. validar   -> confere o JSON do LLM contra o ChatResponse antes de devolver ao front
 
 Em todas as rotas, o intent devolvido é o do roteador e as fontes só podem ser trechos que vieram da busca.
@@ -20,7 +22,7 @@ import httpx
 from pydantic import ValidationError
 
 import config
-import kb
+import kb_backend
 import llm_client
 import quantum_client
 import router
@@ -64,21 +66,24 @@ FALHA_API_PRODUTOS = (
 
 PEDIR_NUMERO = "Para consultar o seu pedido, me informe o número no formato ORD-AAAA-NNNNN."
 
-# Modelo do prompt. É usado com .format(documentos=..., dados_pedido=..., pergunta=...).
+# Prompt do v1. O agente usa kb_backend.prompt_path(), que troca para o agente_v2.md com KB_BACKEND=qdrant.
+# É usado com .format(documentos=..., dados_pedido=..., pergunta=...).
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "agente_v1.md"
 
 
 def como_xml(trechos: list[dict]) -> str:
-    """Converte os trechos devolvidos por kb.buscar() em XML para o bloco <documentos> do prompt.
+    """Converte os trechos devolvidos pela busca em XML para o bloco <documentos> do prompt.
 
     Cada trecho vira uma linha no formato:
 
-        <doc id="quantum_returns.md" secao="3.1" score="0.84">texto do trecho</doc>
+        <doc id="quantum_returns.md" secao="3.1" score="0.84" versao="3.2" status="vigente">texto do trecho</doc>
 
-    Score com 2 casas decimais. Lista vazia vira string vazia.
+    Score com 2 casas decimais. O v1 não tem status no trecho: conta como vigente. Lista vazia vira string vazia.
     """
     return "\n".join(
-        f'<doc id="{t["doc"]}" secao="{t["secao"]}" score="{t["score"]:.2f}">{t["texto"]}</doc>' for t in trechos
+        f'<doc id="{t["doc"]}" secao="{t["secao"]}" score="{t["score"]:.2f}" '
+        f'versao="{t.get("versao", "")}" status="{t.get("status", "vigente")}">{t["texto"]}</doc>'
+        for t in trechos
     )
 
 
@@ -158,7 +163,7 @@ def responder(req: ChatRequest) -> ChatResponse:
     # Etapa 2 · BUSCAR
     trechos: list[dict] = []
     if intent in ("politica", "ambos"):
-        trechos = [t for t in kb.buscar(router.sem_numero_pedido(req.message), k=3) if t["score"] >= LIMIAR]
+        trechos = [t for t in kb_backend.buscar(router.sem_numero_pedido(req.message)) if t["score"] >= LIMIAR]
         if not trechos:
             return ChatResponse(answer=CONFIRMAR, needs_human=True, intent=intent)
 
@@ -180,7 +185,7 @@ def responder(req: ChatRequest) -> ChatResponse:
             return ChatResponse(answer=FALHA_API, needs_human=True, intent=intent)
 
     # Etapa 4 · GERAR
-    prompt = PROMPT_PATH.read_text(encoding="utf-8").format(
+    prompt = kb_backend.prompt_path().read_text(encoding="utf-8").format(
         documentos=como_xml(trechos), dados_pedido=dados_pedido, pergunta=req.message
     )
     saida = llm_client.gerar(prompt)
