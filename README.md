@@ -1,4 +1,4 @@
-# Quantum Knowledge Agent · Lab da Aula 02
+# Quantum Knowledge Agent · Labs das Aulas 02 e 03
 
 MBA em AI Agents, Knowledge Management and Prompt Engineering · FIAP
 
@@ -11,11 +11,12 @@ MBA em AI Agents, Knowledge Management and Prompt Engineering · FIAP
 | Mathew Grechi | 377341 |
 | Ricardo Monteiro Barbosa | 378468 |
 
-**Entrega (pull request):** https://github.com/ivanlinscosta/fiap-prompt-engineering-lab/pull/1
+| Entrega | Pull request | Branch no repositório do grupo | Resultados |
+|---|---|---|---|
+| Aula 02 · agente v1 | https://github.com/ivanlinscosta/fiap-prompt-engineering-lab/pull/1 | `main` | [seção 16](#16-entrega-do-agente-v1) |
+| Aula 03 · agente v2 | https://github.com/ivanlinscosta/fiap-prompt-engineering-lab/pull/13 | `aula03` | [seção 22](#22-entrega-do-agente-v2) |
 
 **Repositório do grupo:** https://github.com/Mahz13/fiap-quantum-agent-grupo-02
-
-**Agente v2 (Aula 03):** branch `aula03`, resultados na [seção 22](#22-entrega-do-agente-v2).
 
 ---
 
@@ -1477,7 +1478,25 @@ até o grupo escrever o prompt. A ligação no `agent.py` é do arquivo do grupo
 - [x] `results/teste_v2.jsonl` e `results/avaliacao_respostas.md`
 - [x] `prompts/agente_v2.md`
 - [x] Três limitações, cada uma com a camada que falhou: chunking, índice, prompt ou integração
-- [ ] Print da página Agente v2 com o progresso do grupo e o painel Comparação
+- [x] Print da página Agente v2 com o progresso do grupo (veja [Prints da página Agente v2](#prints-da-página-agente-v2))
+
+### Prints da página Agente v2
+
+As 7 etapas ficaram verdes ("Agente v2 completo"). O cabeçalho da página mostra o limiar com duas casas
+(0.85); o valor no `.env` é 0.852, como aparece no painel Calibração.
+
+| # | Painel | O que mostra | Print |
+|---|---|---|---|
+| 1 | Progresso e Raio-X do v1 | As 7 etapas verdes; o v1 acha o trecho certo em 21 de 21, mas leva a regra antiga ao LLM em 7 | [ver](docs/prints/aula03/1-progresso.png) |
+| 2 | Embeddings | "30 dias" × "7 dias": cosseno 0,978 entre regras opostas | [ver](docs/prints/aula03/2-embeddings.png) |
+| 3 | Banco vetorial | `quantum_kb` com 94 pontos `parent_child`, 384/cosseno, índices em status, doc e categoria | [ver](docs/prints/aula03/3-banco-vetorial.png) |
+| 4 | Mapa | A 3.1 substituída cai ao lado da vigente: a similaridade não separa versões | [ver](docs/prints/aula03/4-mapa.png) |
+| 5 | Busca com filtro | Com o filtro de vigência, só a v3.2 aparece | [ver](docs/prints/aula03/5-busca-com-filtro.png) |
+| 6 | Calibração | Hit@1 · Hit@3 · Hit@5 = 21 · 21 · 21 e o limiar 0,852 no histograma | [ver](docs/prints/aula03/6-calibracao.png) |
+| 7 | Chunking | "platinum": o `fixed` corta sem o título; o `structural` mantém a seção 1.3 com o título | [ver](docs/prints/aula03/7-chunking.png) |
+| 8 | Qualidade | 94 chunks, 0 sem título, 20 quase duplicados (4 entre versões do mesmo doc) | [ver](docs/prints/aula03/8-qualidade.png) |
+
+A comparação completa (v1 × estratégias, com e sem filtro) está em `backend/results/comparacao_chunking.md`.
 
 ### Coleção e filtro de vigência
 
