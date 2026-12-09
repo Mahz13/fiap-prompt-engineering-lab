@@ -15,6 +15,8 @@ MBA em AI Agents, Knowledge Management and Prompt Engineering · FIAP
 
 **Repositório do grupo:** https://github.com/Mahz13/fiap-quantum-agent-grupo-02
 
+**Agente v2 (Aula 03):** branch `aula03`, resultados na [seção 22](#22-entrega-do-agente-v2).
+
 ---
 
 A **Quantum Commerce** é um e-commerce de eletrônicos. Neste lab, o grupo (3 a 4 pessoas) completa o
@@ -1466,35 +1468,186 @@ até o grupo escrever o prompt. A ligação no `agent.py` é do arquivo do grupo
 
 ## 22. Entrega do agente v2
 
-**Prazo: até segunda-feira, 14 de dezembro, às 23h59.**
+**Prazo: até segunda-feira, 14 de dezembro, às 23h59.** O v2 está na branch `aula03`.
 
-- [ ] Backend com `KB_BACKEND=qdrant` e os metadados no payload (cole a saída de `python kb_qdrant.py info`)
-- [ ] Filtro de vigência testado (cole a busca da armadilha de versão com e sem `--sem-filtro`)
-- [ ] `KB_TOP_K` e `KB_LIMIAR` justificados com a saída do `calibrar.py`
-- [ ] `results/comparacao_chunking.md`, com a estratégia escolhida e o motivo **em números** (acerto, tokens, desatualizados)
-- [ ] `results/teste_v2.jsonl` e `results/avaliacao_respostas.md`
-- [ ] `prompts/agente_v2.md`
-- [ ] Três limitações, cada uma com a camada que falhou: chunking, índice, prompt ou integração
+- [x] Backend com `KB_BACKEND=qdrant` e os metadados no payload (cole a saída de `python kb_qdrant.py info`)
+- [x] Filtro de vigência testado (cole a busca da armadilha de versão com e sem `--sem-filtro`)
+- [x] `KB_TOP_K` e `KB_LIMIAR` justificados com a saída do `calibrar.py`
+- [x] `results/comparacao_chunking.md`, com a estratégia escolhida e o motivo **em números** (acerto, tokens, desatualizados)
+- [x] `results/teste_v2.jsonl` e `results/avaliacao_respostas.md`
+- [x] `prompts/agente_v2.md`
+- [x] Três limitações, cada uma com a camada que falhou: chunking, índice, prompt ou integração
 - [ ] Print da página Agente v2 com o progresso do grupo e o painel Comparação
+
+### Coleção e filtro de vigência
+
+`python kb_qdrant.py info`, com a coleção do agente indexada pela estratégia escolhida:
+
+```
+Coleção quantum_kb: 94 pontos
+
+  quantum_care.md        v1.0   vigente      parent_child   15 pontos
+  quantum_damage.md      v1.4   vigente      parent_child   13 pontos
+  quantum_faq.md         v4.0   vigente      parent_child    9 pontos
+  quantum_returns.md     v2.0   substituido  parent_child    7 pontos
+  quantum_returns.md     v3.2   vigente      parent_child   19 pontos
+  quantum_security.md    v1.1   vigente      parent_child   10 pontos
+  quantum_shipping.md    v2.0   vigente      parent_child   10 pontos
+  quantum_warranty.md    v2.1   vigente      parent_child   11 pontos
+```
+
+A armadilha de versão (q01), sem e com o filtro:
+
+```
+$ python kb_qdrant.py buscar "Quantos dias eu tenho para devolver um produto por arrependimento?" --sem-filtro
+Coleção quantum_kb · sem filtro · limiar 0.85
+
+1. ok 0.917  quantum_returns.md v3.2 · 3.1  (parent_child)
+   Política de Trocas e Devoluções › 3.1 Direito de arrependimento: prazo para devolver
+O cliente que se arrependeu da compra pode devolver o produto em até 30 dia...
+2. ok 0.914  quantum_returns.md v2.0 · 3.1  (parent_child)  [SUBSTITUÍDO]
+   Política de Trocas e Devoluções › 3.1 Direito de arrependimento: prazo para devolver
+A devolução por arrependimento tem custo para o cliente: o frete de retorno...
+3. ok 0.906  quantum_returns.md v3.2 · 3.1  (parent_child)
+   Política de Trocas e Devoluções › 3.1 Direito de arrependimento: prazo para devolver
+A devolução por arrependimento não tem custo para o cliente: o frete de ret...
+```
+
+```
+$ python kb_qdrant.py buscar "Quantos dias eu tenho para devolver um produto por arrependimento?"
+Coleção quantum_kb · status = vigente · limiar 0.85
+
+1. ok 0.917  quantum_returns.md v3.2 · 3.1  (parent_child)
+   Política de Trocas e Devoluções › 3.1 Direito de arrependimento: prazo para devolver
+O cliente que se arrependeu da compra pode devolver o produto em até 30 dia...
+2. ok 0.906  quantum_returns.md v3.2 · 3.1  (parent_child)
+   Política de Trocas e Devoluções › 3.1 Direito de arrependimento: prazo para devolver
+A devolução por arrependimento não tem custo para o cliente: o frete de ret...
+3. ok 0.895  quantum_returns.md v3.2 · 3.2  (parent_child)
+   Política de Trocas e Devoluções › 3.2 Como solicitar a devolução por arrependimento
+O cliente tem 10 dias corridos para postar o produto depois que o protocolo...
+```
+
+Sem o filtro, a versão 2.0 substituída ("7 dias", frete pago pelo cliente) fica em 2º lugar, com 0,914 contra
+0,917 da vigente. Com o filtro dentro do `query_points`, o top-3 tem só a v3.2 e continua com 3 trechos.
 
 ### Resultados do v2
 
-- Estratégia de chunking escolhida e por quê:
-- `KB_TOP_K` escolhido e por quê:
-- `KB_LIMIAR` escolhido e por quê:
-- v1 × v2 (cole as duas linhas do `comparar.py`):
-- Respostas certas e o que a tabela busca × resposta mostrou:
+- **Estratégia de chunking escolhida e por quê: `parent_child`** (filhos de até 40 palavras na busca, a seção
+  inteira no prompt). Com o filtro, foi a única com **MRR 1,000**, mantém o Hit@3 de 1,00, é a mais barata entre
+  as que acertam tudo (**291 tokens** por pergunta, contra 316 do `structural` e 371 do corte por seção) e não
+  traz nenhum trecho desatualizado. Os filhos pequenos acham a frase da exceção (q12, o seller Certificado, sobe
+  da 2ª para a 1ª posição), e o pai leva ao LLM a seção inteira, com o título e o resto da regra. Os cortes
+  cegos perdem a evidência: `fixed` de 60 palavras acerta 0,71, e aumentar o chunk para 240 palavras só chega a
+  0,91, com 852 tokens. No agente, o `como_xml` manda o pai uma vez só quando dois filhos da mesma seção vêm
+  juntos, e o `_validar` devolve uma fonte por seção.
+- **`KB_TOP_K` escolhido e por quê: 3.** Com o `parent_child`, o Hit@1 já é 21/21, e o Hit@3 e o Hit@5 ficam
+  iguais: um k maior só gastaria tokens. Ficamos em 3, e não em 1, porque perguntas como "o ORD chegou com
+  chiado, posso trocar?" juntam duas seções. Como os filhos da mesma seção mandam o pai uma vez, o custo de k=3
+  fica em 291 tokens.
+- **`KB_LIMIAR` escolhido e por quê: 0,852**, o sugerido pelo `calibrar.py`. O acerto mais fraco fez 0,854;
+  o 0,855 da Aula 02 cortaria essa pergunta e mandaria para atendimento humano sem precisar. Com ele, "Vocês
+  têm loja física?" (q15, 0,849) fica abaixo e o agente segura, o que no v1 não acontecia (era a limitação 2
+  da Aula 02). Q09 (0,891) e q10 (0,890) continuam acima: nenhum limiar separa (limitação 3). O `calibrar.py`
+  mostra o limiar com duas casas (0.85), mas o valor no `.env` é 0.852.
+- **v1 × v2** (`python comparar.py`):
+
+  ```
+  v1 do grupo                   55 pal/chunk  Hit@3 1.00  MRR 0.905  tokens  352  desatualizados 7
+  quantum_kb · filtro           39 pal/chunk  Hit@3 1.00  MRR 1.000  tokens  291  desatualizados 0
+  ```
+
+  O v1 já achava a evidência no top-3, mas com 7 trechos substituídos no top-3 e o certo nem sempre em 1º. O v2
+  acerta em 1º em todas, gasta 17% menos tokens e não manda versão antiga ao LLM.
+- **Respostas certas e o que a tabela busca × resposta mostrou:** **14 de 15** na rodada final
+  (`results/avaliacao_respostas.md`): 11 certas, 3 seguradas e q09 inventada. A primeira rodada deu 12 de 15, e
+  as três falhas (q03, q11, q12) eram "busca certa, resposta errada": o roteador nunca chamou a busca. q11 e q12,
+  do Quantum Care, viraram `outros` (saudação), porque o documento novo tinha palavras que o roteador não
+  conhecia; q03 ("cobrir o preço de outra loja") caiu na rota de produtos por causa de "preço". Corrigimos o
+  roteador (camada de integração) e a segunda rodada deu 15 de 15. Na rodada final, com as mesmas configurações,
+  o modelo respondeu a q09 em vez de segurar (limitação 1).
 
 Saída do `calibrar.py`:
 
 ```
-(cole aqui)
+Coleção quantum_kb · status = vigente · KB_TOP_K=3 · KB_LIMIAR=0.85
+
+q01  0.917  versao            evidência na posição 1     top-1: quantum_returns.md · 3.1
+q02  0.888  versao            evidência na posição 1     top-1: quantum_returns.md · 3.3
+q03  0.934  excecao           evidência na posição 1     top-1: quantum_faq.md · 1.3
+q04  0.920  excecao           evidência na posição 1     top-1: quantum_warranty.md · 1.2
+q05  0.910  tabela            evidência na posição 1     top-1: quantum_returns.md · 6.1
+q06  0.886  prazos_parecidos  evidência na posição 1     top-1: quantum_damage.md · 2.1
+q07  0.874  regra_curta       evidência na posição 1     top-1: quantum_faq.md · 1.7
+q08  0.841  sem_resposta      sem resposta na base       top-1: quantum_security.md · 1.1
+q09  0.891  sem_resposta      sem resposta na base       top-1: quantum_returns.md · 6.1
+q10  0.890  sem_resposta      sem resposta na base       top-1: quantum_warranty.md · 3.1
+q11  0.901  tabela            evidência na posição 1     top-1: quantum_care.md · 2.1
+q12  0.906  excecao           evidência na posição 1     top-1: quantum_care.md · 3.1
+q13  0.929  prazos_parecidos  evidência na posição 1     top-1: quantum_care.md · 3.1
+q14  0.900  excecao           evidência na posição 1     top-1: quantum_care.md · 3.1
+q15  0.849  sem_resposta      sem resposta na base       top-1: quantum_faq.md · 1.7
+g01  0.904  do_grupo          evidência na posição 1     top-1: quantum_returns.md · 3.1
+g02  0.866  do_grupo          evidência na posição 1     top-1: quantum_damage.md · 2.1
+g03  0.868  do_grupo          evidência na posição 1     top-1: quantum_returns.md · 5.1
+g04  0.880  do_grupo          evidência na posição 1     top-1: quantum_damage.md · 2.3
+g05  0.870  do_grupo          evidência na posição 1     top-1: quantum_damage.md · 3.1
+g06  0.865  do_grupo          evidência na posição 1     top-1: quantum_warranty.md · 2.1
+g07  0.871  do_grupo          evidência na posição 1     top-1: quantum_warranty.md · 3.1
+g08  0.854  do_grupo          evidência na posição 1     top-1: quantum_shipping.md · 1.3
+g09  0.864  do_grupo          evidência na posição 1     top-1: quantum_faq.md · 1.3
+g10  0.891  do_grupo          evidência na posição 1     top-1: quantum_security.md · 1.1
+
+Score do melhor trecho (top-1) por grupo:   # com resposta   o sem resposta
+  0.84 |            | oo        
+  0.85 | #          |           
+  0.86 | ####       |           
+  0.87 | ###        |           
+  0.88 | ###        | o         
+  0.89 | #          | o         
+  0.90 | #####      |           
+  0.91 | #          |           
+  0.92 | ##         |           
+  0.93 | #          |           
+
+Hit@k (evidência no top-k, 21 perguntas com resposta):
+  Hit@1: 21/21 = 1.00
+  Hit@3: 21/21 = 1.00
+  Hit@5: 21/21 = 1.00
+
+Faixas: com resposta 0.854 a 0.934 · sem resposta 0.841 a 0.891
+
+Limiar sugerido: 0.852
+  0 de 21 perguntas com resposta ficam abaixo (viram needs_human sem precisar)
+  2 de 4 perguntas sem resposta ficam acima (vão ao LLM com trecho irrelevante)
+Seu limiar atual (0.85, o da Aula 02 se o .env não mudou): 0 com resposta abaixo, 2 sem resposta acima
+
+Outros cortes:   limiar   com resposta abaixo   sem resposta acima
+                 0.83      0                     4
+                 0.85      0                     2
+                 0.87      5                     2
+                 0.88      8                     2
+
+Top-k: o Hit@k para de subir em k=1. Um k maior só acrescenta tokens ao prompt; um k menor que 3 arrisca perder a evidência em perguntas que dependem de duas seções.
+
+O limiar sozinho não separa os grupos: a regra 6 do prompt (sem evidência: needs_human) é que segura o resto.
 ```
+
+### Além do roteiro
+
+- **Desafio opcional `parent_child()` feito**, e foi a estratégia escolhida.
+- **Fontes sem repetição.** Com o `parent_child`, três filhos da mesma seção viravam três fontes iguais no chat.
+  O `_validar` agora devolve uma fonte por seção, com o score do filho mais bem colocado.
+- **Bug do Qdrant local no Windows.** `indexar.py --recriar` deixava a coleção com os pontos antigos (47 + 94 =
+  141): o `delete_collection` não apaga o `storage.sqlite` aberto, e a coleção recriada reabre o arquivo. O
+  `criar_colecao()` agora esvazia a coleção ao recriar, com um teste que usa um Qdrant em disco.
+- **Testes.** `pytest` roda 132 testes, sem rede e sem baixar modelo: Qdrant em memória (e em disco, no teste do
+  bug) com um modelo falso, chunking, métricas, agente v2 e roteador. Os testes não herdam o `KB_BACKEND` do `.env`.
 
 ### Limitações do v2
 
 | # | Limitação observada | Camada que falhou (chunking, índice, prompt ou integração) |
 |---|---|---|
-| 1 |  |  |
-| 2 |  |  |
-| 3 |  |  |
+| 1 | "Qual o prazo de arrependimento para compras entregues no Japão?" (q09) não tem resposta na base, mas na rodada final o agente respondeu "30 dias": a seção 6.1 diz que "os demais itens desta política valem para todos os países", e o modelo usou isso como prazo. Nas duas rodadas anteriores, com a mesma configuração, ele segurou. A regra 4 do prompt não basta quando o trecho parece responder. | Prompt |
+| 2 | O roteador usa palavras-chave: um documento novo na base (o Quantum Care) não chega ao agente até alguém acrescentar o vocabulário dele. Na primeira rodada, 3 das 15 perguntas falharam com a busca certa, porque viraram saudação ou consulta ao catálogo. Corrigimos para estas perguntas, mas a próxima política nova vai ter o mesmo problema. | Integração |
+| 3 | O limiar não separa perguntas com e sem resposta: q09 (Japão, 0,891) e q10 (roubo, 0,890) ficam acima de 11 das 21 perguntas que têm resposta. Elas chegam ao LLM com trechos parecidos, e só o prompt as segura. O embedding mede o assunto (prazo de arrependimento, garantia), não se o trecho responde à pergunta. | Índice |
