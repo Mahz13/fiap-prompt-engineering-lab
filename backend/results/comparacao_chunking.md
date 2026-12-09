@@ -1,6 +1,6 @@
 # Comparação de estratégias de chunking
 
-Gerado por `python comparar.py` em 2026-12-08 20:55 · 25 perguntas (21 com resposta, 4 sem; 10 do grupo) · top-3 · `intfloat/multilingual-e5-small`.
+Gerado por `python comparar.py` em 2026-12-09 10:26 · 25 perguntas (21 com resposta, 4 sem; 10 do grupo) · top-3 · `intfloat/multilingual-e5-small`.
 
 - **v1 do grupo:** o `kb.trechos()` da Aula 02, em memória e sem filtro, sobre a base atualizada.
 - **Hit@3:** fração das perguntas com resposta em que o chunk certo aparece num dos 3 primeiros.

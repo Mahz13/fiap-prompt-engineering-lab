@@ -1478,7 +1478,7 @@ até o grupo escrever o prompt. A ligação no `agent.py` é do arquivo do grupo
 - [x] `results/teste_v2.jsonl` e `results/avaliacao_respostas.md`
 - [x] `prompts/agente_v2.md`
 - [x] Três limitações, cada uma com a camada que falhou: chunking, índice, prompt ou integração
-- [x] Print da página Agente v2 com o progresso do grupo (veja [Prints da página Agente v2](#prints-da-página-agente-v2))
+- [x] Print da página Agente v2 com o progresso do grupo e o painel Comparação (veja [Prints da página Agente v2](#prints-da-página-agente-v2))
 
 ### Prints da página Agente v2
 
@@ -1495,8 +1495,9 @@ As 7 etapas ficaram verdes ("Agente v2 completo"). O cabeçalho da página mostr
 | 6 | Calibração | Hit@1 · Hit@3 · Hit@5 = 21 · 21 · 21 e o limiar 0,852 no histograma | [ver](docs/prints/aula03/6-calibracao.png) |
 | 7 | Chunking | "platinum": o `fixed` corta sem o título; o `structural` mantém a seção 1.3 com o título | [ver](docs/prints/aula03/7-chunking.png) |
 | 8 | Qualidade | 94 chunks, 0 sem título, 20 quase duplicados (4 entre versões do mesmo doc) | [ver](docs/prints/aula03/8-qualidade.png) |
+| 9 | Comparação | "Chunk maior não é sempre melhor": o `fixed` sobe de 29 para 103 palavras e para; o `structural` e o v1 acertam mais com chunks menores | [ver](docs/prints/aula03/9-comparacao.png) |
 
-A comparação completa (v1 × estratégias, com e sem filtro) está em `backend/results/comparacao_chunking.md`.
+A tabela completa (v1 × estratégias, com e sem filtro) está em `backend/results/comparacao_chunking.md`.
 
 ### Coleção e filtro de vigência
 
