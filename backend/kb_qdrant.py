@@ -73,6 +73,14 @@ def criar_colecao(colecao: str = config.QDRANT_COLECAO, recriar: bool = False) -
         cl.delete_collection(colecao)
     if cl.collection_exists(colecao):
         return
+    _criar(cl, models, colecao)
+    # No Qdrant local do Windows, o delete_collection não apaga o storage.sqlite aberto, e a coleção
+    # recriada volta com os pontos antigos. Recriar tem que deixar a coleção vazia.
+    if recriar and contar(colecao):
+        cl.delete(collection_name=colecao, points_selector=models.FilterSelector(filter=models.Filter()))
+
+
+def _criar(cl, models, colecao: str) -> None:
     # No modo local o índice de payload não acelera nada e avisa com um UserWarning (silenciado aqui).
     # O código é o mesmo de um servidor Qdrant, onde o índice é o que torna o filtro rápido.
     with warnings.catch_warnings():

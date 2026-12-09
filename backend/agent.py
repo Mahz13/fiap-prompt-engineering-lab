@@ -79,12 +79,21 @@ def como_xml(trechos: list[dict]) -> str:
         <doc id="quantum_returns.md" secao="3.1" score="0.84" versao="3.2" status="vigente">texto do trecho</doc>
 
     Score com 2 casas decimais. O v1 não tem status no trecho: conta como vigente. Lista vazia vira string vazia.
+    No parent_child, o filho achou a seção, mas quem vai ao prompt é o pai (texto_pai), uma vez só, com o
+    score do filho mais bem colocado.
     """
-    return "\n".join(
-        f'<doc id="{t["doc"]}" secao="{t["secao"]}" score="{t["score"]:.2f}" '
-        f'versao="{t.get("versao", "")}" status="{t.get("status", "vigente")}">{t["texto"]}</doc>'
-        for t in trechos
-    )
+    linhas, pais = [], set()
+    for t in trechos:
+        texto = t.get("texto_pai") or t["texto"]
+        if "texto_pai" in t:
+            if texto in pais:
+                continue
+            pais.add(texto)
+        linhas.append(
+            f'<doc id="{t["doc"]}" secao="{t["secao"]}" score="{t["score"]:.2f}" '
+            f'versao="{t.get("versao", "")}" status="{t.get("status", "vigente")}">{texto}</doc>'
+        )
+    return "\n".join(linhas)
 
 
 def _consultar(numero: str) -> dict:
@@ -121,11 +130,14 @@ def _validar(saida: str, trechos: list[dict], intent: str) -> ChatResponse:
         return ChatResponse(answer=FALHA_LLM, needs_human=True, intent=intent)
 
     citadas = {(f.doc, f.secao) for f in resposta.sources}
-    fontes = [
-        Fonte(doc=t["doc"], secao=t["secao"], score=t["score"])
-        for t in trechos
-        if (t["doc"], t["secao"]) in citadas
-    ]
+    # Uma fonte por seção: no parent_child, vários filhos da mesma seção vêm na busca. Os trechos chegam do
+    # maior para o menor score, então fica o score do filho mais bem colocado.
+    fontes, vistas = [], set()
+    for t in trechos:
+        chave = (t["doc"], t["secao"])
+        if chave in citadas and chave not in vistas:
+            vistas.add(chave)
+            fontes.append(Fonte(doc=t["doc"], secao=t["secao"], score=t["score"]))
     # Resposta de política sem nenhuma fonte verdadeira não tem evidência.
     if trechos and not fontes and not resposta.needs_human:
         return ChatResponse(answer=CONFIRMAR, needs_human=True, intent=intent)

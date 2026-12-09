@@ -78,3 +78,30 @@ def test_termos_produto(mensagem, termos):
 )
 def test_rotear_mesclado(mensagem, rota):
     assert router.rotear(mensagem) == rota
+
+
+def _perguntas_v2():
+    import json
+    from pathlib import Path
+
+    caminho = Path(__file__).resolve().parent.parent / "perguntas_teste_v2.json"
+    return [p["pergunta"] for p in json.loads(caminho.read_text(encoding="utf-8")) if p["pergunta"].strip()]
+
+
+@pytest.mark.parametrize("mensagem", _perguntas_v2())
+def test_perguntas_da_aula03_nao_viram_saudacao(mensagem):
+    """Aula 03: o Quantum Care (documento novo) é política. Rota de produto sem produto volta para política."""
+    assert router.rotear(mensagem) != "outros"
+
+
+@pytest.mark.parametrize(
+    "mensagem",
+    [
+        "Sou cliente platinum. Até quando posso pedir para a Quantum cobrir o preço de outra loja?",
+        "Vocês cobrem o preço menor de outra loja?",
+        "Qual a franquia do plano Quantum Care Plus?",
+        "Comprei de um seller parceiro no marketplace. Posso contratar o Quantum Care?",
+    ],
+)
+def test_cobertura_de_preco_e_quantum_care_sao_politica(mensagem):
+    assert router.rotear(mensagem) == "politica"

@@ -57,6 +57,14 @@ def test_como_xml():
     assert agent.como_xml([]) == ""
 
 
+def test_como_xml_manda_o_pai_uma_vez_no_parent_child():
+    pai = "Política › 3.1 Prazo\nA seção inteira."
+    filhos = [{**T, "texto": "filho 1", "texto_pai": pai}, {**T, "texto": "filho 2", "texto_pai": pai, "score": 0.8}]
+    xml = agent.como_xml(filhos)
+    assert xml.count("<doc ") == 1 and pai in xml and "filho" not in xml
+    assert 'score="0.91"' in xml
+
+
 def test_como_xml_marca_trecho_substituido():
     xml = agent.como_xml([{**T, "versao": "2.0", "status": "substituido"}])
     assert 'versao="2.0" status="substituido"' in xml
@@ -230,3 +238,14 @@ def test_api_de_produtos_fora_vira_humano(mundo, monkeypatch):
     monkeypatch.setattr(quantum_client, "buscar_produto", fora)
     r = perguntar("Quanto custa o Buds Lite?")
     assert r.needs_human and mundo.prompts == []
+
+
+def test_fontes_nao_repetem_a_secao_quando_varios_filhos_vem_dela(mundo):
+    """parent_child: três filhos da mesma seção são uma fonte só, com o score do mais bem colocado."""
+    mundo.trechos = [{**T, "texto": "filho 1", "texto_pai": "pai", "score": 0.93},
+                     {**T, "texto": "filho 2", "texto_pai": "pai", "score": 0.91},
+                     {**T, "secao": "6.1", "texto": "outro", "score": 0.90}]
+    mundo.saida = json.dumps({"answer": "30 dias", "intent": "politica", "sources": [
+        {"doc": T["doc"], "secao": "3.1", "score": 0}, {"doc": T["doc"], "secao": "6.1", "score": 0}]})
+    r = perguntar("Quantos dias tenho para devolver?")
+    assert [(f.secao, f.score) for f in r.sources] == [("3.1", 0.93), ("6.1", 0.90)]

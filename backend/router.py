@@ -25,7 +25,9 @@ _RECUSA = re.compile(
 _POLITICA = re.compile(
     r"\b(devol|troc|garanti|reembols|estorn|arrepend|quebr|avari|defeit|chiad|chiando|danific|trinc|amassad"
     r"|violad|molhad|estragad|extravi|cancel|nota fiscal|pagamento|pagar|parcel|boleto|cartao|criptomoeda"
-    r"|bitcoin|nao funciona|nao liga|parou de|pix\b|dinheiro de volta|ruido|sumiu|perdid)"
+    r"|bitcoin|nao funciona|nao liga|parou de|pix\b|dinheiro de volta|ruido|sumiu|perdid"
+    # Aula 03: o Quantum Care (garantia estendida) e a cobertura de preço de outra loja
+    r"|quantum care|franquia|cobertura|seller|marketplace|cobr(e|ir|em) o preco|outra loja)"
 )
 
 # Assuntos que só indicam política quando NÃO há número de pedido: com número, são consulta do pedido.

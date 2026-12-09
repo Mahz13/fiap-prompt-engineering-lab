@@ -90,6 +90,20 @@ def test_criar_colecao_com_recriar_apaga_os_pontos(qdrant):
     assert kb_qdrant.contar(COLECAO) == 0
 
 
+def test_recriar_esvazia_a_colecao_tambem_no_qdrant_em_disco(tmp_path, monkeypatch):
+    """No Windows, o Qdrant local não consegue apagar o storage.sqlite aberto: recriar trazia os pontos de volta."""
+    cl = QdrantClient(path=str(tmp_path / "qdrant"))
+    monkeypatch.setattr(kb_qdrant, "cliente", lambda: cl)
+    monkeypatch.setattr(kb_qdrant, "modelo", ModeloFalso)
+    try:
+        kb_qdrant.criar_colecao(COLECAO)
+        kb_qdrant.indexar(CHUNKS, COLECAO)
+        kb_qdrant.criar_colecao(COLECAO, recriar=True)
+        assert kb_qdrant.contar(COLECAO) == 0
+    finally:
+        cl.close()
+
+
 def test_indexar_grava_payload_completo_com_id_uuid5_e_prefixo_passage(qdrant):
     cl, modelo = qdrant
     kb_qdrant.criar_colecao(COLECAO)
